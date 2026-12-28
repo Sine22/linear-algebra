@@ -18,7 +18,7 @@ body{padding:0;max-width:none;color:#1d1d1f;background:#f5f5f7;font-family:-appl
 <div id=studio hidden><div class=row><small id=tag></small><select id=topics aria-label="Advanced lecture"></select></div><h1 id=headline></h1>
 <main><section><style>#duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}#duo.single{grid-template-columns:1fr}#duo.single>div:first-child{display:none}#duo>div{min-width:0}#duo canvas{margin:6px 0}#studio #original{cursor:default;touch-action:auto}#duo output{font-size:14px}#transport{display:flex;align-items:center;gap:10px;margin:14px 0}#transport button{white-space:nowrap}#transport input{flex:1}@media(max-width:570px){#duo{grid-template-columns:1fr}#duo:not(.single) canvas{width:auto;max-height:25vh;max-width:100%;margin:5px auto}#duo{text-align:center}}</style>
 <div class=row><small>TRANSFORMATION</small><button id=toggleBefore>Hide before</button></div>
-<div id=duo><div><strong>Before · I</strong><canvas id=original width=1200 height=860 aria-label="Original plane"></canvas><output id=initial></output></div><div><strong id=stage>After · A</strong><style>
+<div id=duo><div><strong>Before · I</strong><canvas id=original width=1200 height=860 aria-label="Original plane"></canvas><output id=initial></output><style>#studio #duo #original{cursor:crosshair;touch-action:manipulation}#dots{font-size:14px;margin-top:8px;text-align:left}#studio #dots button{font-size:13px;padding:7px 10px;margin:3px 2px}#dots input{width:100%;box-sizing:border-box;padding:6px;border-radius:8px;border:1px solid #ccd4e0;font-size:16px}#dots form{display:grid;grid-template-columns:1fr 1fr;gap:5px}#dots form button{grid-column:1/-1}#pins{max-height:170px;overflow:auto}#studio #pins button{width:98%;text-align:left;background:white;overflow-wrap:anywhere}</style><div id=dots>Tap the grid to add a point. Tap a point or its row to remove it.<form id=place><label>x<input id=px type=number step=any min=-100 max=100 required value=1></label><label>y<input id=py type=number step=any min=-100 max=100 required value=2></label><button class=pill>Add point</button></form><div id=pins></div><button id=undoPin>Undo</button><button id=clearPins>Clear points</button></div></div><div><strong id=stage>After · A</strong><style>
 #motion{position:relative}#motion canvas{display:block}#studio #tip{position:absolute;display:flex;align-items:center;padding:1px 4px;border:1px solid #ffffff66;border-radius:10px;background:#081323ef;color:white;box-shadow:0 3px 9px #0003;white-space:nowrap}#tip[hidden],#steps[hidden]{display:none!important}
 #steps{background:#0d1729;color:white;border-radius:16px;padding:9px 6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 #studio :is(#steps,#tip) button{font:600 14px system-ui;background:#ffffff10;color:var(--tone);min-width:28px;padding:5px 3px;min-height:34px;border-radius:7px;margin:2px 1px}
@@ -135,6 +135,17 @@ if(!$('duo').classList.contains('single'))plane([1,0,0,1],true);
 let M=A.map((x,j)=>x*t+(j%3===0?1-t:0));
 if(ch===0&&!custom){let angle=rad(val('t'))*t;M=[Math.cos(angle),-Math.sin(angle),Math.sin(angle),Math.cos(angle)]}
 plane(M,false)}
+let pins=[],snapshots=[],serial=1;
+function editPins(next){snapshots.push(pins);if(snapshots.length>50)snapshots.shift();pins=next;paint(progress)}
+function addPin(x,y){if(!pins.some(p=>p.x===x&&p.y===y))editPins([...pins,{x,y,id:serial++}])}
+function removePin(id){editPins(pins.filter(p=>p.id!==id))}
+$('place').onsubmit=e=>{e.preventDefault();addPin(+$('px').value,+$('py').value)};
+$('undoPin').onclick=()=>{if(snapshots.length){pins=snapshots.pop();paint(progress)}};
+$('clearPins').onclick=()=>{if(pins.length)editPins([])};
+$('original').onclick=e=>{
+let r=e.currentTarget.getBoundingClientRect(),z=val('z'),x=((e.clientX-r.left)*600/r.width-300-pan[0])/z,y=(215+pan[1]-(e.clientY-r.top)*430/r.height)/z;
+let dist=p=>Math.hypot(p.x-x,p.y-y)*z*r.width/600,near=pins.slice().sort((a,b)=>dist(a)-dist(b))[0];
+if(near&&dist(near)<Math.min(14,z*r.width/600*.48))removePin(near.id);else addPin(Math.round(x*10)/10,Math.round(y*10)/10)};
 function plane(M,original){let g=$(original?'original':'board').getContext('2d');
 let [a,b,c,d]=M,z=val('z'),X=val('x'),Y=val('y'),w=val('w'),h=val('h'),det=a*d-b*c,D=Math.abs(det),B=a*a+b*b+c*c+d*d,L=Math.sqrt((B+Math.sqrt(Math.max(0,B*B-4*D*D)))/2);
 let map=([x,y])=>[a*x+b*y,c*x+d*y],blue='#66caff',pink='#ff91d7',amber='#ffd079';
@@ -172,6 +183,17 @@ let tip=$('tip'),W=cv.clientWidth,H=cv.clientHeight,px=(300+pan[0]+out[0]*z)*W/6
 tip.style.left=Math.max(2,Math.min(W-tip.offsetWidth-3,px-tip.offsetWidth/2))+'px';
 tip.style.top=Math.max(2,Math.min(H-tip.offsetHeight-3,py<tip.offsetHeight+10?py+10:py-tip.offsetHeight-10))+'px';
 }
+g.save();g.setTransform(2,0,0,2,0,0);
+let scale=Math.max(1,Math.min(3,600/($(original?'original':'board').clientWidth||300)));
+if(!original){
+$('undoPin').disabled=!snapshots.length;$('clearPins').disabled=!pins.length;
+let key=pins.map(p=>p.id).join(',');
+if($('pins').dataset.list!==key){$('pins').dataset.list=key;$('pins').replaceChildren();for(let p of pins){let btn=document.createElement('button');btn.onclick=()=>removePin(p.id);$('pins').append(btn)}}}
+pins.forEach((p,j)=>{
+let [u,v]=map([p.x,p.y]),sx=300+pan[0]+u*z,sy=215+pan[1]-v*z,col=['#ffde66','#ff9982','#c8abff','#75efff'][(p.id-1)%4];
+g.setLineDash([]);g.strokeStyle='#081323';g.fillStyle=col;g.lineWidth=scale*1.5;g.beginPath();g.arc(sx,sy,4.5*scale,0,7);g.fill();g.stroke();g.font='bold '+12*scale+'px system-ui';g.lineWidth=3*scale;g.strokeText('P'+p.id,sx+5*scale,sy-5*scale);g.fillText('P'+p.id,sx+5*scale,sy-5*scale);
+if(!original){let btn=$('pins').children[j];btn.textContent='P'+p.id+'  ('+p.x+', '+p.y+') → ('+round(u)+', '+round(v)+')  ×';btn.style.borderLeft='4px solid '+col}
+});g.restore();
 $(original?'initial':'result').textContent='Area '+round(w*h*D)+(ch===4?' · v = ('+map([2,1]).map(round).join(', ')+')':'');
 if(original)return;
 for(let [j,id] of [...'abcd'].entries()){$('u'+id).value=A[j];$('o'+id).textContent=round(A[j])}
@@ -200,6 +222,7 @@ function route(){pause();stopLab();ch=Number(location.hash.slice(1))-11;$('studi
 new ResizeObserver(()=>{if(ch===4&&cv.clientWidth)paint(progress)}).observe(cv);
 window.onhashchange=route;route()
 </script></html>
+
 
 
 

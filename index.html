@@ -22,8 +22,8 @@ body{padding:0;max-width:none;color:#1d1d1f;background:#f5f5f7;font-family:-appl
 #motion{position:relative}#motion canvas{display:block}#studio #tip{position:absolute;display:flex;align-items:center;padding:1px 4px;border:1px solid #ffffff66;border-radius:10px;background:#081323ef;color:white;box-shadow:0 3px 9px #0003;white-space:nowrap}#tip[hidden],#steps[hidden]{display:none!important}
 #steps{background:#0d1729;color:white;border-radius:16px;padding:9px 6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 #studio :is(#steps,#tip) button{font:600 14px system-ui;background:#ffffff10;color:var(--tone);min-width:28px;padding:5px 3px;min-height:34px;border-radius:7px;margin:2px 1px}
-#studio #calc button[data-key]{color:var(--ink);border-bottom:3px solid var(--tone)}
-#studio :is(#steps,#tip,#calc) button[aria-pressed=true]{background:var(--tone);color:#061426;outline:2px solid white}
+
+#studio :is(#steps,#tip) button[aria-pressed=true]{background:var(--tone);color:#061426;outline:2px solid white}
 #steps div{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
 #steps p{font-size:13px;color:#e4eefc;margin:6px 3px;line-height:1.4}
 </style><div id=motion><canvas width=1200 height=860 id=board aria-label="Transformed grid and region. Adjust the matrix and region with the sliders below."></canvas><div id=tip hidden></div></div><div id=steps hidden></div>
@@ -35,7 +35,7 @@ body{padding:0;max-width:none;color:#1d1d1f;background:#f5f5f7;font-family:-appl
 <div id=direct hidden>
 <select id=preset aria-label="Transformation preset"><option value="">Choose a transformation</option><option value="1,0,0,1">Identity</option><option value="0,-1,1,0">Rotate 90° anticlockwise</option><option value="1,0,0,-1">Reflection across x-axis</option><option value="2,0,0,0.5">Scale x by 2 and y by ½</option><option value="1,1,0,1">Horizontal shear</option><option value="1,0,0,0">Projection onto x-axis</option></select>
 <div style="display:flex;align-items:center;gap:12px;margin:16px 0">A = <div class=controls id=entries style="border-inline:2px solid;border-radius:8px;padding:8px;max-width:230px"></div></div>
-<style>#studio #calc button{font:600 15px system-ui;min-width:34px;min-height:40px;padding:4px;border-radius:9px;background:white;color:#075eb8;margin:2px 0}#studio #calc button[aria-pressed=true],#studio #calc button:hover{background:#0066cc;color:white}#entries input.trace{outline:3px solid #0071e3;background:#e3f2ff}#explain{font-size:15px;line-height:1.5;margin:10px 0;color:#254568}#calc{overflow-wrap:anywhere}</style><div id=calc style="white-space:pre-line;background:#eff5ff;padding:12px;border-radius:12px;font-variant-numeric:tabular-nums"></div><div id=explain aria-live=polite></div></div>
+<style>#entries input.trace{outline:3px solid #0071e3;background:#e3f2ff}</style></div>
 <h2>Matrix A</h2><div class=controls id=coeff></div><p id=mode></p>
 <h2>Check your intuition</h2><p id=problem></p><details id=answer><summary>Reveal solution</summary><p id=solution></p></details></aside></main>
 <footer><a id=backlink>← Previous</a><a href="#lectures">All lectures</a><a id=forward></a></footer></div><script>
@@ -106,17 +106,17 @@ let progress=1;
 let picked='';
 const names={x:'Input x',y:'Input y',a:'Matrix entry a',b:'Matrix entry b',c:'Matrix entry c',d:'Matrix entry d',X:'Output x',Y:'Output y',D:'Determinant'};
 let keyBtn=k=>'<button type="button" data-key="'+k+'"></button>';
-$('calc').innerHTML='<span id=symbol></span> × ('+keyBtn('x')+', '+keyBtn('y')+') = ('+keyBtn('X')+', '+keyBtn('Y')+')<br>x′ = '+keyBtn('a')+' × '+keyBtn('x')+' + '+keyBtn('b')+' × '+keyBtn('y')+' = '+keyBtn('X')+'<br>y′ = '+keyBtn('c')+' × '+keyBtn('x')+' + '+keyBtn('d')+' × '+keyBtn('y')+' = '+keyBtn('Y')+'<br>det = '+keyBtn('a')+' × '+keyBtn('d')+' − '+keyBtn('b')+' × '+keyBtn('c')+' = '+keyBtn('D');
-$('calc').onclick=e=>{let k=e.target.dataset.key;if(!k)return;picked=picked===k?'':k;seek(progress)};
+
+const traceTap=e=>{let k=e.target.dataset.key;if(!k)return;picked=picked===k?'':k;seek(progress)};
 $('tip').innerHTML='('+keyBtn('X')+', '+keyBtn('Y')+')';
-$('steps').innerHTML='<div>x′ = '+keyBtn('a')+' × '+keyBtn('x')+' + '+keyBtn('b')+' × '+keyBtn('y')+' = '+keyBtn('X')+'</div><div>y′ = '+keyBtn('c')+' × '+keyBtn('x')+' + '+keyBtn('d')+' × '+keyBtn('y')+' = '+keyBtn('Y')+'</div><p id=motionNote></p>';
-for(let panel of [$('tip'),$('steps')])panel.onclick=$('calc').onclick;
+$('steps').innerHTML='<div>x′ = '+keyBtn('a')+' × '+keyBtn('x')+' + '+keyBtn('b')+' × '+keyBtn('y')+' = '+keyBtn('X')+'</div><div>y′ = '+keyBtn('c')+' × '+keyBtn('x')+' + '+keyBtn('d')+' × '+keyBtn('y')+' = '+keyBtn('Y')+'</div><p id=motionNote aria-live=polite></p>';
+for(let panel of [$('tip'),$('steps')])panel.onclick=traceTap;
 for(let btn of document.querySelectorAll('button[data-key]')){
 let k=btn.dataset.key,[tone,ink]='acx'.includes(k)?['#66caff','#005a91']:'bdy'.includes(k)?['#ff91d7','#a01970']:k==='D'?['#ffd079','#8a4600']:['#62ffba','#006845'];
 btn.style.setProperty('--tone',tone);btn.style.setProperty('--ink',ink)}
 function calculateTrace(a,b,c,d,X,Y,D){
 let vals={a,b,c,d,x:2,y:1,X,Y,D},group=({x:'ac',y:'bd',X:'ab',Y:'cd',D:'abcd'})[picked]||picked;
-$('symbol').textContent=progress===1?'A':'M(t)';
+
 for(let btn of document.querySelectorAll('button[data-key]')){let k=btn.dataset.key,v=round(vals[k]);btn.textContent=v<0?'('+v+')':v;btn.setAttribute('aria-label',names[k]+' '+v);btn.setAttribute('aria-pressed',String(k===picked))}
 for(let k of 'abcd')$('entry'+k).classList.toggle('trace',group.includes(k));
 let note='Tap a number to trace it. Tap again to clear.';
@@ -126,7 +126,7 @@ note=({x:'Input x = 2. Take two copies of the blue column, giving ('+f(2*a)+', '
 if(!note){let n='abcd'.indexOf(picked),mult=n%2?1:2;note=picked+' is in row '+(n<2?1:2)+', column '+(n%2+1)+'. Multiply '+f(vals[picked])+' by '+(n%2?'y':'x')+' = '+mult+' to get '+f(vals[picked]*mult)+', its contribution to '+(n<2?'x′':'y′')+'.'}
 if(progress<1)note+=' The highlighted boxes show the target entries. The calculation uses the current animation step.'}
 $('motionNote').textContent=picked?note.split(' The highlighted')[0]:'Tap a number to pause and trace its arrow.';
-if($('explain').textContent!==note)$('explain').textContent=note;
+
 }
 function paint(t=1){progress=t;
 $('scrub').value=Math.round(t*1000);$('percent').textContent=Math.round(t*100)+'%';
@@ -200,6 +200,7 @@ function route(){pause();stopLab();ch=Number(location.hash.slice(1))-11;$('studi
 new ResizeObserver(()=>{if(ch===4&&cv.clientWidth)paint(progress)}).observe(cv);
 window.onhashchange=route;route()
 </script></html>
+
 
 
 

@@ -18,7 +18,15 @@ body{padding:0;max-width:none;color:#1d1d1f;background:#f5f5f7;font-family:-appl
 <div id=studio hidden><div class=row><small id=tag></small><select id=topics aria-label="Advanced lecture"></select></div><h1 id=headline></h1>
 <main><section><style>#duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}#duo.single{grid-template-columns:1fr}#duo.single>div:first-child{display:none}#duo>div{min-width:0}#duo canvas{margin:6px 0}#studio #original{cursor:default;touch-action:auto}#duo output{font-size:14px}#transport{display:flex;align-items:center;gap:10px;margin:14px 0}#transport button{white-space:nowrap}#transport input{flex:1}@media(max-width:570px){#duo{grid-template-columns:1fr}#duo:not(.single) canvas{width:auto;max-height:25vh;max-width:100%;margin:5px auto}#duo{text-align:center}}</style>
 <div class=row><small>TRANSFORMATION</small><button id=toggleBefore>Hide before</button></div>
-<div id=duo><div><strong>Before · I</strong><canvas id=original width=1200 height=860 aria-label="Original plane"></canvas><output id=initial></output></div><div><strong id=stage>After · A</strong><canvas width=1200 height=860 id=board aria-label="Transformed grid and region. Adjust the matrix and region with the sliders below."></canvas>
+<div id=duo><div><strong>Before · I</strong><canvas id=original width=1200 height=860 aria-label="Original plane"></canvas><output id=initial></output></div><div><strong id=stage>After · A</strong><style>
+#motion{position:relative}#motion canvas{display:block}#studio #tip{position:absolute;display:flex;align-items:center;padding:1px 4px;border:1px solid #ffffff66;border-radius:10px;background:#081323ef;color:white;box-shadow:0 3px 9px #0003;white-space:nowrap}#tip[hidden],#steps[hidden]{display:none!important}
+#steps{background:#0d1729;color:white;border-radius:16px;padding:9px 6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+#studio :is(#steps,#tip) button{font:600 14px system-ui;background:#ffffff10;color:var(--tone);min-width:28px;padding:5px 3px;min-height:34px;border-radius:7px;margin:2px 1px}
+#studio #calc button[data-key]{color:var(--ink);border-bottom:3px solid var(--tone)}
+#studio :is(#steps,#tip,#calc) button[aria-pressed=true]{background:var(--tone);color:#061426;outline:2px solid white}
+#steps div{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
+#steps p{font-size:13px;color:#e4eefc;margin:6px 3px;line-height:1.4}
+</style><div id=motion><canvas width=1200 height=860 id=board aria-label="Transformed grid and region. Adjust the matrix and region with the sliders below."></canvas><div id=tip hidden></div></div><div id=steps hidden></div>
 <output id=result></output></div></div><div id=transport><button id=animate class=pill>▶ Animate</button><input type=range id=scrub min=0 max=1000 value=1000 aria-label="Transformation progress"><output id=percent></output></div><div class=row><button id=startAt>Before</button><button id=endAt>After</button></div><div id=stats></div><div class=row><button id=identity>Identity</button><button id=restore>Reset lesson</button><button id=center>Centre view</button></div>
 <p>Drag the blue and pink arrows to change the matrix. Drag the gold centre to move the original rectangle, or drag empty space to pan. The dashed outline shows the input.</p>
 <div class=controls id=geometry></div>
@@ -100,10 +108,16 @@ const names={x:'Input x',y:'Input y',a:'Matrix entry a',b:'Matrix entry b',c:'Ma
 let keyBtn=k=>'<button type="button" data-key="'+k+'"></button>';
 $('calc').innerHTML='<span id=symbol></span> × ('+keyBtn('x')+', '+keyBtn('y')+') = ('+keyBtn('X')+', '+keyBtn('Y')+')<br>x′ = '+keyBtn('a')+' × '+keyBtn('x')+' + '+keyBtn('b')+' × '+keyBtn('y')+' = '+keyBtn('X')+'<br>y′ = '+keyBtn('c')+' × '+keyBtn('x')+' + '+keyBtn('d')+' × '+keyBtn('y')+' = '+keyBtn('Y')+'<br>det = '+keyBtn('a')+' × '+keyBtn('d')+' − '+keyBtn('b')+' × '+keyBtn('c')+' = '+keyBtn('D');
 $('calc').onclick=e=>{let k=e.target.dataset.key;if(!k)return;picked=picked===k?'':k;seek(progress)};
+$('tip').innerHTML='('+keyBtn('X')+', '+keyBtn('Y')+')';
+$('steps').innerHTML='<div>x′ = '+keyBtn('a')+' × '+keyBtn('x')+' + '+keyBtn('b')+' × '+keyBtn('y')+' = '+keyBtn('X')+'</div><div>y′ = '+keyBtn('c')+' × '+keyBtn('x')+' + '+keyBtn('d')+' × '+keyBtn('y')+' = '+keyBtn('Y')+'</div><p id=motionNote></p>';
+for(let panel of [$('tip'),$('steps')])panel.onclick=$('calc').onclick;
+for(let btn of document.querySelectorAll('button[data-key]')){
+let k=btn.dataset.key,[tone,ink]='acx'.includes(k)?['#66caff','#005a91']:'bdy'.includes(k)?['#ff91d7','#a01970']:k==='D'?['#ffd079','#8a4600']:['#62ffba','#006845'];
+btn.style.setProperty('--tone',tone);btn.style.setProperty('--ink',ink)}
 function calculateTrace(a,b,c,d,X,Y,D){
 let vals={a,b,c,d,x:2,y:1,X,Y,D},group=({x:'ac',y:'bd',X:'ab',Y:'cd',D:'abcd'})[picked]||picked;
 $('symbol').textContent=progress===1?'A':'M(t)';
-for(let btn of $('calc').querySelectorAll('button')){let k=btn.dataset.key,v=round(vals[k]);btn.textContent=v<0?'('+v+')':v;btn.setAttribute('aria-label',names[k]+' '+v);btn.setAttribute('aria-pressed',String(k===picked))}
+for(let btn of document.querySelectorAll('button[data-key]')){let k=btn.dataset.key,v=round(vals[k]);btn.textContent=v<0?'('+v+')':v;btn.setAttribute('aria-label',names[k]+' '+v);btn.setAttribute('aria-pressed',String(k===picked))}
 for(let k of 'abcd')$('entry'+k).classList.toggle('trace',group.includes(k));
 let note='Tap a number to trace it. Tap again to clear.';
 if(picked){
@@ -111,6 +125,7 @@ let f=round;
 note=({x:'Input x = 2. Take two copies of the blue column, giving ('+f(2*a)+', '+f(2*c)+').',y:'Input y = 1. Take one copy of the pink column, giving ('+f(b)+', '+f(d)+').',X:'Row 1 gives the horizontal coordinate. Add '+f(2*a)+' and '+f(b)+' to get '+f(X)+'.',Y:'Row 2 gives the vertical coordinate. Add '+f(2*c)+' and '+f(d)+' to get '+f(Y)+'.',D:'Subtract the diagonal products. '+f(a*d)+' − ('+f(b*c)+') = '+f(D)+'. Area scales by '+f(Math.abs(D))+'.'})[picked];
 if(!note){let n='abcd'.indexOf(picked),mult=n%2?1:2;note=picked+' is in row '+(n<2?1:2)+', column '+(n%2+1)+'. Multiply '+f(vals[picked])+' by '+(n%2?'y':'x')+' = '+mult+' to get '+f(vals[picked]*mult)+', its contribution to '+(n<2?'x′':'y′')+'.'}
 if(progress<1)note+=' The highlighted boxes show the target entries. The calculation uses the current animation step.'}
+$('motionNote').textContent=picked?note.split(' The highlighted')[0]:'Tap a number to pause and trace its arrow.';
 if($('explain').textContent!==note)$('explain').textContent=note;
 }
 function paint(t=1){progress=t;
@@ -145,6 +160,18 @@ if(ch===3){for(let p of [[2,2],[-2,-2],[2,1],[-2,-1],[1,0],[-1,0]]){path([p,map(
 if(!original&&!custom&&progress===1){let t=rad(val('t')),x=Math.cos(t),y=Math.sin(t);path([[-20*x,-20*y],[20*x,20*y]],amber,2);extra=' · Variance '+round(3*x*x+4*x*y+5*y*y/3)}}
 dot([X,Y],amber,7);
 for(let [x,y,color] of [[a,c,blue],[b,d,pink]]){path([[0,0],[x,y]],color,3);dot([x,y],color,7);let angle=Math.atan2(y,x);if(Math.hypot(x,y)*z>23)path([-.5,.5].map(q=>[x-16*Math.cos(angle+q)/z,y-16*Math.sin(angle+q)/z]).flatMap((p,j)=>j?[[x,y],p]:[p]),color,3)}
+if(ch===4&&!original){
+let elbow=[2*a,2*c],out=map([2,1]),activeBlue='acx'.includes(picked),activePink='bdy'.includes(picked);
+function segment(u,v,color,active){
+let angle=Math.atan2(v[1]-u[1],v[0]-u[0]);path([u,v],color,active?5:2.5,[7,4]);dot(v,color,active?5:3);
+if(Math.hypot(v[0]-u[0],v[1]-u[1])*z>15)for(let q of [-.52,.52])path([v,[v[0]-12*Math.cos(angle+q)/z,v[1]-12*Math.sin(angle+q)/z]],color,2.5)}
+segment([0,0],elbow,blue,activeBlue);segment(elbow,out,pink,activePink);
+if(picked==='X'||picked==='Y'){let foot=picked==='X'?[out[0],0]:[0,out[1]];path([[0,0],foot],'#62ffba',5);path([foot,out],'#62ffba',2,[4,4])}
+dot(out,'#62ffba',6);
+let tip=$('tip'),W=cv.clientWidth,H=cv.clientHeight,px=(300+pan[0]+out[0]*z)*W/600,py=(215+pan[1]-out[1]*z)*H/430;
+tip.style.left=Math.max(2,Math.min(W-tip.offsetWidth-3,px-tip.offsetWidth/2))+'px';
+tip.style.top=Math.max(2,Math.min(H-tip.offsetHeight-3,py<tip.offsetHeight+10?py+10:py-tip.offsetHeight-10))+'px';
+}
 $(original?'initial':'result').textContent='Area '+round(w*h*D)+(ch===4?' · v = ('+map([2,1]).map(round).join(', ')+')':'');
 if(original)return;
 for(let [j,id] of [...'abcd'].entries()){$('u'+id).value=A[j];$('o'+id).textContent=round(A[j])}
@@ -157,7 +184,7 @@ function seek(t){stopLab();paint(t);$('animate').textContent=t>0&&t<1?'▶ Resum
 $('scrub').oninput=e=>seek(+e.target.value/1000);
 $('startAt').onclick=()=>seek(0);$('endAt').onclick=()=>seek(1);
 $('toggleBefore').onclick=()=>{let hide=$('duo').classList.toggle('single');$('toggleBefore').textContent=hide?'Show before':'Hide before';paint(progress)};
-$('animate').onclick=()=>{if(frame){seek(progress);return}let start=performance.now()-(progress===1?0:progress)*4000;$('animate').textContent='Ⅱ Pause';function tick(now){let t=Math.max(0,(now-start)/4000);if(t>=1){seek(1);return}paint(t);frame=requestAnimationFrame(tick)}frame=requestAnimationFrame(tick)}
+$('animate').onclick=()=>{if(frame){seek(progress);return}let start=performance.now()-(progress===1?0:progress)*(ch===4?8000:4000);$('animate').textContent='Ⅱ Pause';function tick(now){let t=Math.max(0,(now-start)/(ch===4?8000:4000));if(t>=1){seek(1);return}paint(t);frame=requestAnimationFrame(tick)}frame=requestAnimationFrame(tick)}
 $('identity').onclick=()=>{stopLab();custom=true;A=[1,0,0,1];paint()};
 $('center').onclick=()=>{stopLab();pan=[0,0];$('uz').value=54;paint()};
 function point(e){let r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width-300,(e.clientY-r.top)*430/r.height-215]}
@@ -167,11 +194,13 @@ $('photo').onchange=async e=>{let file=e.target.files[0];if(!file)return;let url
 $('clearPhoto').onclick=()=>{img=null;$('photo').value='';$('notice').textContent='';stopLab();paint()};
 chapters.forEach((l,j)=>{$('topics').add(new Option((j+11)+' · '+l[0],j+11));$('menu').add(new Option((j+11)+' · '+l[0],j+11));$('lessonlinks').insertAdjacentHTML('beforeend','<a href="#'+(11+j)+'"><span>'+(11+j)+'</span>'+l[0]+' ›</a>')});
 $('topics').onchange=()=>location.hash=$('topics').value;
-function setupLab(){picked="";$('direct').hidden=ch!==4;stopLab();let l=chapters[ch];$('tag').textContent='ADVANCED · '+(11+ch)+' / 15';$('topics').selectedIndex=ch;['headline','ask','theory','task','problem','solution'].forEach((id,j)=>$(id).textContent=l[[0,1,2,3,9,10][j]]);$('answer').open=false;$('parameter').innerHTML='';slider('parameter','t',...l.slice(4,9));$('backlink').href='#'+(10+ch);$('forward').href=ch===4?'#1':'#'+(12+ch);$('forward').textContent=ch===4?'Start over':'Next →';for(let id of 'xywhz')$('u'+id).value=$('u'+id).defaultValue;pan=[0,0];family();paint()}
+function setupLab(){$('tip').hidden=$('steps').hidden=ch!==4;picked="";$('direct').hidden=ch!==4;stopLab();let l=chapters[ch];$('tag').textContent='ADVANCED · '+(11+ch)+' / 15';$('topics').selectedIndex=ch;['headline','ask','theory','task','problem','solution'].forEach((id,j)=>$(id).textContent=l[[0,1,2,3,9,10][j]]);$('answer').open=false;$('parameter').innerHTML='';slider('parameter','t',...l.slice(4,9));$('backlink').href='#'+(10+ch);$('forward').href=ch===4?'#1':'#'+(12+ch);$('forward').textContent=ch===4?'Start over':'Next →';for(let id of 'xywhz')$('u'+id).value=$('u'+id).defaultValue;pan=[0,0];family();paint()}
 $('restore').onclick=setupLab;
 function route(){pause();stopLab();ch=Number(location.hash.slice(1))-11;$('studio').hidden=!chapters[ch];if(chapters[ch]){$('home').hidden=$('reader').hidden=true;$('menu').style.display='none';$('nav').style.display='flex';setupLab();window.scrollTo(0,0);return}let read=/^#([1-9]|10)$/.test(location.hash);$('home').hidden=read;$('reader').hidden=!read;$('menu').style.display=read?'block':'none';$('nav').style.display=read?'none':'flex';if(read)init();else if(location.hash==='#lectures')$('list').scrollIntoView();else window.scrollTo(0,0)}
+new ResizeObserver(()=>{if(ch===4&&cv.clientWidth)paint(progress)}).observe(cv);
 window.onhashchange=route;route()
 </script></html>
+
 
 
 
